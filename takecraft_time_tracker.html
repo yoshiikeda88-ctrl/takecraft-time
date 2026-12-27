@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#263b32">
+<title>竹工芸 制作時間</title>
+<style>
+:root{color-scheme:light;--ink:#20332b;--muted:#718078;--bg:#f3f5f1;--card:#fff;--line:#e2e8e1;--green:#315b47;--pale:#eaf1eb;--red:#a44b43}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN",Meiryo,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:620px;margin:auto;padding:18px 16px 42px}.top{display:flex;justify-content:space-between;align-items:center;margin:8px 2px 20px}.top small{color:var(--muted)}h1{font-size:22px;margin:0;font-weight:750}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;margin:12px 0;box-shadow:0 2px 10px #20332b08}.label{font-size:12px;color:var(--muted);font-weight:650;letter-spacing:.04em}.timer{font-variant-numeric:tabular-nums;font-size:42px;font-weight:700;letter-spacing:-1.5px;margin:8px 0 14px}.row{display:flex;gap:9px;align-items:center}.row>*{min-width:0}.grow{flex:1}button,input,select{font:inherit}button{border:0;border-radius:12px;padding:12px 15px;font-weight:700;cursor:pointer}.primary{background:var(--green);color:white}.secondary{background:var(--pale);color:var(--green)}.danger{background:#f8ecea;color:var(--red)}button:disabled{opacity:.45}.full{width:100%}select,input{width:100%;border:1px solid var(--line);background:white;border-radius:11px;padding:12px;color:var(--ink);min-height:45px}.sectionhead{display:flex;align-items:center;justify-content:space-between;margin:24px 2px 8px}.sectionhead h2{font-size:17px;margin:0}.project{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.project:last-child{border-bottom:0}.dot{width:10px;height:10px;border-radius:50%;background:#71917b;flex:none}.pname{font-weight:700}.sub{font-size:12px;color:var(--muted);margin-top:4px}.total{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.empty{color:var(--muted);font-size:14px;text-align:center;padding:20px 8px}.hidden{display:none!important}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.formgrid .wide{grid-column:1/-1}.entry{padding:12px 0;border-bottom:1px solid var(--line)}.entry:last-child{border:0}.entrytop{display:flex;justify-content:space-between;gap:10px}.entrytime{font-weight:700;font-variant-numeric:tabular-nums}.entrymeta{font-size:12px;color:var(--muted);margin-top:4px}.entryactions{display:flex;gap:6px;margin-top:8px}.entryactions button{font-size:12px;padding:7px 10px}.note{font-size:12px;color:var(--muted);line-height:1.6;margin:12px 2px}.modal{position:fixed;inset:0;background:#14231dcc;display:flex;align-items:flex-end;justify-content:center;padding:12px;z-index:5}.sheet{background:var(--bg);border-radius:20px 20px 14px 14px;padding:20px;width:min(100%,600px);max-height:88vh;overflow:auto}.sheet h2{margin:0 0 16px;font-size:19px}.field{margin:10px 0}.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}.toast{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#20332b;color:white;padding:11px 16px;border-radius:30px;font-size:13px;z-index:9;display:none}
+</style>
+</head>
+<body>
+<main>
+ <header class="top"><div><small>TAKE CRAFT / WORK LOG</small><h1>制作時間管理</h1></div><button class="secondary" id="addProjectTop">＋ 商品</button></header>
+ <section class="card">
+  <div class="label">計測するプロジェクト</div>
+  <div class="field"><select id="activeProject"></select></div>
+  <div class="label">今回の計測時間</div>
+  <div class="timer" id="timer">00:00:00</div>
+  <div class="row"><button class="primary grow" id="startBtn">▶ 開始</button><button class="danger grow" id="stopBtn" disabled>■ 停止・保存</button></div>
+  <p class="note" id="timerHint">開始すると計測が始まります。停止すると選択中のプロジェクトに加算されます。</p>
+ </section>
+ <div class="sectionhead"><h2>プロジェクト</h2><button class="secondary" id="addProject">＋ 新規登録</button></div>
+ <section class="card" id="projects"></section>
+ <div class="sectionhead"><h2>作業履歴</h2><button class="secondary" id="manualBtn">＋ 手動入力</button></div>
+ <section class="card" id="history"></section>
+ <p class="note">記録はこのiPhoneのブラウザ内に保存されます。ブラウザのデータ消去や機種変更時には記録が消える場合があるため、定期的なバックアップをおすすめします。</p>
+</main>
+<div class="modal hidden" id="modal"><div class="sheet"><h2 id="modalTitle">新規プロジェクト</h2><div id="modalBody"></div><div class="row" style="margin-top:16px"><button class="secondary grow" id="cancelModal">キャンセル</button><button class="primary grow" id="saveModal">保存</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='takecraft-time-v1';
+let data={projects:[],entries:[],running:null}, mode='project', editId=null, tick=null;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.projects)&&Array.isArray(x.entries))data=x;}catch(e){}}
+function save(){localStorage.setItem(KEY,JSON.stringify(data));}
+function fmt(sec){sec=Math.max(0,Math.floor(sec));let h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return [h,m,s].map(v=>String(v).padStart(2,'0')).join(':')}
+function dateNow(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function projectName(id){return data.projects.find(p=>p.id===id)?.name||'削除済みプロジェクト'}
+function elapsed(){return data.running?Math.max(0,Math.floor((Date.now()-data.running.startedAt)/1000)):0}
+function total(id){return data.entries.filter(e=>e.projectId===id).reduce((a,e)=>a+e.seconds,0)}
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2200)}
+function render(){
+ const sel=$('activeProject'),prev=sel.value;sel.innerHTML='';
+ if(!data.projects.length){sel.innerHTML='<option value="">先に商品を登録してください</option>'}
+ else data.projects.forEach(p=>{let o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.append(o)});
+ if(data.projects.some(p=>p.id===prev))sel.value=prev;else if(data.running)sel.value=data.running.projectId;
+ const running=!!data.running;$('startBtn').disabled=running||!data.projects.length;$('stopBtn').disabled=!running;
+ sel.disabled=running;
+ $('timerHint').textContent=running?projectName(data.running.projectId)+' を計測中です。停止すると履歴に保存されます。':'開始すると計測が始まります。停止すると選択中のプロジェクトに加算されます。';
+ const box=$('projects');box.innerHTML='';
+ if(!data.projects.length)box.innerHTML='<div class="empty">まだ商品がありません。「新規登録」から追加してください。</div>';
+ data.projects.forEach(p=>{let div=document.createElement('div');div.className='project';div.innerHTML='<span class="dot"></span><div class="grow"><div class="pname"></div><div class="sub"></div></div><div class="total"></div><button class="secondary">•••</button>';div.querySelector('.pname').textContent=p.name;div.querySelector('.sub').textContent=data.entries.filter(e=>e.projectId===p.id).length+' 件の記録';div.querySelector('.total').textContent=fmt(total(p.id));div.querySelector('button').onclick=()=>projectMenu(p.id);box.append(div)});
+ const hist=$('history');hist.innerHTML='';
+ let entries=[...data.entries].sort((a,b)=>(b.date+b.id).localeCompare(a.date+a.id));
+ if(!entries.length)hist.innerHTML='<div class="empty">作業履歴はまだありません。</div>';
+ entries.slice(0,100).forEach(e=>{let d=document.createElement('div');d.className='entry';let top=document.createElement('div');top.className='entrytop';let left=document.createElement('div');let name=document.createElement('div');name.style.fontWeight='700';name.textContent=projectName(e.projectId);let meta=document.createElement('div');meta.className='entrymeta';meta.textContent=e.date+(e.note?' ・ '+e.note:'');left.append(name,meta);let tm=document.createElement('div');tm.className='entrytime';tm.textContent=fmt(e.seconds);top.append(left,tm);let acts=document.createElement('div');acts.className='entryactions';let edit=document.createElement('button');edit.className='secondary';edit.textContent='編集';edit.onclick=()=>openEntry(e.id);let del=document.createElement('button');del.className='danger';del.textContent='削除';del.onclick=()=>{if(confirm('この記録を削除しますか？')){data.entries=data.entries.filter(x=>x.id!==e.id);save();render()}};acts.append(edit,del);d.append(top,acts);hist.append(d)});
+ updateTimer();
+}
+function updateTimer(){$('timer').textContent=fmt(elapsed())}
+function start(){let id=$('activeProject').value;if(!id)return;data.running={projectId:id,startedAt:Date.now()};save();render();tick=setInterval(updateTimer,500)}
+function stop(){if(!data.running)return;let sec=elapsed(),id=data.running.projectId;data.running=null;if(sec>0)data.entries.push({id:uid(),projectId:id,date:dateNow(),seconds:sec,note:'ストップウォッチ'});save();clearInterval(tick);render();toast(sec?'計測時間を保存しました':'計測時間が短いため保存しませんでした')}
+function openModal(title,body,kind,id){mode=kind;editId=id||null;$('modalTitle').textContent=title;$('modalBody').innerHTML=body;$('modal').classList.remove('hidden')}
+function closeModal(){$('modal').classList.add('hidden')}
+function projectForm(p){openModal(p?'プロジェクト名を編集':'新しいプロジェクト','<div class="field"><label>商品・作品名</label><input id="projectNameInput" maxlength="60" placeholder="例：竹籠 A"></div>','project',p?.id);if(p)$('projectNameInput').value=p.name}
+function manualForm(e){let opts=data.projects.map(p=>'<option value="'+p.id+'">'+escapeHtml(p.name)+'</option>').join('');openModal(e?'作業記録を編集':'作業時間を手動入力','<div class="field"><label>プロジェクト</label><select id="entryProject">'+opts+'</select></div><div class="formgrid"><div><label>日付</label><input id="entryDate" type="date" value="'+(e?.date||dateNow())+'"></div><div><label>時間（分）</label><input id="entryMinutes" type="number" min="1" step="1" placeholder="例：90" value="'+(e?Math.round(e.seconds/60):'')+'"></div><div class="wide"><label>メモ（任意）</label><input id="entryNote" maxlength="100" placeholder="例：底編み・仕上げ" value="'+escapeHtml(e?.note||'')+'"></div></div><p class="note">時間は分単位で入力してください。例：1時間30分なら90分。</p>','entry',e?.id);if(e)$('entryProject').value=e.projectId}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function openEntry(id){let e=data.entries.find(x=>x.id===id);if(e)manualForm(e)}
+function projectMenu(id){let p=data.projects.find(x=>x.id===id);if(!p)return;let action=prompt('「'+p.name+'」\n1：名前を変更\n2：プロジェクトを削除\n番号を入力してください');if(action==='1')projectForm(p);if(action==='2'){if(data.running?.projectId===id){alert('計測中のプロジェクトは削除できません。先に停止してください。');return}if(confirm('プロジェクトと関連する作業履歴をすべて削除します。よろしいですか？')){data.projects=data.projects.filter(x=>x.id!==id);data.entries=data.entries.filter(x=>x.projectId!==id);save();render()}}}
+$('startBtn').onclick=start;$('stopBtn').onclick=stop;$('addProject').onclick=()=>projectForm();$('addProjectTop').onclick=()=>projectForm();$('manualBtn').onclick=()=>{if(!data.projects.length){toast('先にプロジェクトを登録してください');return}manualForm()};
+$('cancelModal').onclick=closeModal;
+$('saveModal').onclick=()=>{if(mode==='project'){let name=$('projectNameInput').value.trim();if(!name){alert('商品・作品名を入力してください');return}if(editId){data.projects.find(p=>p.id===editId).name=name}else data.projects.push({id:uid(),name});}
+else{let projectId=$('entryProject').value,date=$('entryDate').value,minutes=Number($('entryMinutes').value),note=$('entryNote').value.trim();if(!projectId||!date||!Number.isFinite(minutes)||minutes<=0){alert('プロジェクト・日付・時間を正しく入力してください');return}let obj={projectId,date,seconds:Math.round(minutes*60),note};if(editId)Object.assign(data.entries.find(x=>x.id===editId),obj);else data.entries.push({id:uid(),...obj})}
+save();closeModal();render();toast('保存しました')};
+load();render();if(data.running)tick=setInterval(updateTimer,500);
+</script>
+</body></html>
